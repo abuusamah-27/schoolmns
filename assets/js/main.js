@@ -567,3 +567,142 @@
       duration: 1200,
       once: true,
   });
+
+    /*--
+        Bulletin Board & Notices Renderer (reads window.BULLETIN_DATA)
+    -----------------------------------*/
+    (function renderBulletinBoard() {
+        var container = document.getElementById("bulletin-board");
+        var listEl = document.getElementById("bulletin-list");
+        var titleWrap = document.getElementById("bulletin-title");
+        var data = window.BULLETIN_DATA;
+        if (!container || !listEl || !data) return;
+
+        function hasValue(val) {
+            return typeof val === "string" ? val.trim().length > 0 : Boolean(val);
+        }
+
+        function isSafeUrl(url) {
+            if (!hasValue(url)) return false;
+            var trimmed = url.trim().toLowerCase();
+            return trimmed.indexOf("javascript:") !== 0 && trimmed.indexOf("data:") !== 0;
+        }
+
+        function isExternalOrPdf(url) {
+            var trimmed = url.trim().toLowerCase();
+            return trimmed.indexOf("http://") === 0 || trimmed.indexOf("https://") === 0 || /\.pdf(\?|$)/.test(trimmed);
+        }
+
+        function createAnchor(url) {
+            var a = document.createElement("a");
+            a.href = url.trim();
+            if (isExternalOrPdf(url)) {
+                a.target = "_blank";
+                a.rel = "noopener";
+            }
+            return a;
+        }
+
+        function createIconSpan(text, iconClass) {
+            var span = document.createElement("span");
+            if (hasValue(iconClass)) {
+                var i = document.createElement("i");
+                i.className = iconClass.trim();
+                span.appendChild(i);
+                span.appendChild(document.createTextNode(" "));
+            }
+            span.appendChild(document.createTextNode(text.trim()));
+            return span;
+        }
+
+        if (titleWrap) {
+            titleWrap.innerHTML = "";
+            if (hasValue(data.sectionTitle)) {
+                var h3 = document.createElement("h3");
+                h3.className = "title";
+                h3.textContent = data.sectionTitle.trim();
+                titleWrap.appendChild(h3);
+                titleWrap.style.display = "";
+            } else {
+                titleWrap.style.display = "none";
+            }
+        }
+
+        listEl.innerHTML = "";
+        var notices = Array.isArray(data.notices) ? data.notices : [];
+
+        notices.forEach(function (item) {
+            if (!item || typeof item !== "object") return;
+
+            var validLinks = Array.isArray(item.links)
+                ? item.links.filter(function (lnk) { return lnk && hasValue(lnk.text); })
+                : [];
+
+            var hasAnyContent = hasValue(item.label) ||
+                hasValue(item.title) ||
+                hasValue(item.description) ||
+                hasValue(item.time) ||
+                hasValue(item.location) ||
+                validLinks.length > 0;
+
+            if (!hasAnyContent) return;
+
+            var card = document.createElement("div");
+            card.className = "single-event";
+
+            if (hasValue(item.label)) {
+                card.appendChild(createIconSpan(item.label, hasValue(item.labelIcon) ? item.labelIcon : "far fa-calendar-alt"));
+            }
+
+            if (hasValue(item.title)) {
+                var h4 = document.createElement("h4");
+                h4.className = "title";
+                h4.textContent = item.title.trim();
+
+                if (isSafeUrl(item.url)) {
+                    var titleLink = createAnchor(item.url);
+                    titleLink.appendChild(h4);
+                    card.appendChild(titleLink);
+                } else {
+                    card.appendChild(h4);
+                }
+            }
+
+            if (hasValue(item.description)) {
+                var p = document.createElement("p");
+                p.className = "mb-2";
+                p.textContent = item.description.trim();
+                card.appendChild(p);
+            }
+
+            if (hasValue(item.time)) {
+                card.appendChild(createIconSpan(item.time, hasValue(item.timeIcon) ? item.timeIcon : "far fa-clock"));
+            }
+
+            if (hasValue(item.location)) {
+                card.appendChild(createIconSpan(item.location, hasValue(item.locationIcon) ? item.locationIcon : "fas fa-map-marker-alt"));
+            }
+
+            validLinks.forEach(function (lnk) {
+                var span = document.createElement("span");
+                if (isSafeUrl(lnk.url)) {
+                    var a = createAnchor(lnk.url);
+                    if (hasValue(lnk.icon)) {
+                        var icon = document.createElement("i");
+                        icon.className = lnk.icon.trim();
+                        a.appendChild(icon);
+                        a.appendChild(document.createTextNode(" "));
+                    }
+                    a.appendChild(document.createTextNode(lnk.text.trim()));
+                    span.appendChild(a);
+                } else {
+                    span = createIconSpan(lnk.text, lnk.icon);
+                }
+                card.appendChild(span);
+            });
+
+            var li = document.createElement("li");
+            li.appendChild(card);
+            listEl.appendChild(li);
+        });
+    })();
